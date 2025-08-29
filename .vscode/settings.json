@@ -1,0 +1,14 @@
+﻿{
+  "css.validate": false,
+  "scss.validate": false,
+  "less.validate": false,
+  "css.lint.unknownAtRules": "ignore",
+
+  "tailwindCSS.experimental.configFile": "tailwind.config.ts",
+
+  "files.associations": {
+    "**/globals.css": "postcss"
+  },
+
+  "files.encoding": "utf8"
+}

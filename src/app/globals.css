@@ -1,0 +1,133 @@
+﻿/* src/app/globals.css */
+/* ———————————————————————————————————————————
+   Tailwind base
+——————————————————————————————————————————— */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ———————————————————————————————————————————
+   Theme tokens
+——————————————————————————————————————————— */
+:root {
+  --bg: #0f0f10;
+  --muted: #9ca3af;
+  --card: #141416;
+  --ring: #5eead4;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+}
+
+/* ———————————————————————————————————————————
+   Base resets
+——————————————————————————————————————————— */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+::selection { background: rgba(94, 234, 212, 0.25); }
+
+/* ———————————————————————————————————————————
+   Tailwind-powered utilities/components
+——————————————————————————————————————————— */
+@layer components {
+  .container { @apply max-w-6xl mx-auto px-4 md:px-6; }
+  .hr { @apply h-px bg-zinc-800/80 w-full; }
+  .focus-ring { @apply outline-none ring-0 focus-visible:ring-2 focus-visible:ring-teal-300/70 rounded-xl; }
+}
+
+/* Lock scroll while preloader is visible */
+body.preloading { overflow: hidden; }
+
+/* Optional: crisp numeric counter */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "ss01" 0;
+}
+
+/* ———————————————————————————————————————————
+   Page reveal (fade the content wrapper only)
+   - Apply id="page-root" to your top-level page wrapper
+——————————————————————————————————————————— */
+#page-root.page-hidden { opacity: 0; }
+#page-root.page-ready  { opacity: 1; transition: opacity 420ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  #page-root.page-ready { transition: none; }
+}
+
+/* ———————————————————————————————————————————
+   Fullscreen preloader (optional utility classes)
+   Note: The provided <Preloader /> component mostly uses Tailwind,
+   but these classes are available if you want to style via CSS.
+——————————————————————————————————————————— */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none; /* prevent interaction while showing */
+}
+
+.preloader__line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: clamp(12px, 1.6vw, 16px);
+  font-weight: 400;
+  color: #fff;
+}
+
+.preloader__percent {
+  color: #86efac; /* accent */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Optional: curtains if you use non-Tailwind elements */
+.preloader__curtain {
+  position: fixed;
+  left: 0; right: 0;
+  height: 50vh;
+  background: #0b0b0c;
+  will-change: transform;
+}
+.preloader__curtain--top    { top: 0; }
+.preloader__curtain--bottom { bottom: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .preloader,
+  .preloader__curtain { transition: none !important; }
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+
+body {
+  font-family: 'Space Mono', monospace;
+}
+html {
+  scroll-behavior: smooth;
+}
+.hero,
+.gate__panel {
+  border-radius: 20px; /* rounded corners */
+  box-shadow: 0 12px 30px rgba(0,0,0,0.35); /* soft shadow */
+  background: rgba(0,0,0,0.35); /* translucent card feel */
+  backdrop-filter: blur(6px);
+}
+/* Hide scrollbar but allow scrolling */
+::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  -ms-overflow-style: none;  /* IE/Edge */
+  scrollbar-width: none;     /* Firefox */
+}
