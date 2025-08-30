@@ -1,0 +1,55 @@
+.navbar {
+  height: 70px;
+  width: 100%;
+  background-color: transparent;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2rem;
+  position: fixed;
+  top: 0;
+  z-index: 999;
+}
+
+.logo {
+  font-family: "Century Schoolbook", Georgia, serif;
+  font-size: clamp(20px, 4vw, 28px);
+  font-weight: 600;
+
+  letter-spacing: 1px;
+  color: #04a8c1;
+}
+
+.nav-links {
+  display: flex;
+  gap: 2rem;
+  list-style: none;
+  font-weight: 500;
+}
+
+.nav-links li {
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.nav-links li:hover {
+  color: #13597c;
+}
+
+.contact-btn {
+  background-color: #04a8c1;
+  color: #000000;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-right: 80px;
+  transition: background-color 0.3s ease;
+}
+
+.contact-btn:hover {
+  background-color:  white;
+  color: black;
+}

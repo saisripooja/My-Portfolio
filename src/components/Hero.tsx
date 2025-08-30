@@ -1,83 +1,164 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PRELOADER_DONE_EVENT } from "@/components/Preloader";
 
-export default function HeroTitle() {
-  const name = "P. SAI SRI POOJA";
-  const chars = useMemo(() => Array.from(name), [name]);
+type Spot = {
+  x: number;
+  y: number;
+  created: number;
+};
 
+export default function HeroTitle() {
+  /** CONFIG */
+  const name = "P. SAI SRI POOJA";
+  const BG_IMAGE = "/images/me.jpg";
+
+  /** STATE */
   const [begin, setBegin] = useState(false);
   const [ready, setReady] = useState(false);
   const [runId] = useState(() => Date.now());
-  const [showGate, setShowGate] = useState(false);
+  const chars = useMemo(() => Array.from(name), [name]);
 
-  const BG_IMAGE = "/images/me.jpg";
+  // canvas spots
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const spotsRef = useRef<Spot[]>([]);
+  const lastPos = useRef<{ x: number; y: number } | null>(null);
 
-  // Preloader trigger
+  /** EFFECTS */
   useEffect(() => {
-    if (
-      typeof document !== "undefined" &&
-      document.body.classList.contains("page-ready")
-    ) {
+    if (document.body.classList.contains("page-ready")) {
       setBegin(true);
     } else {
       const onDone = () => setBegin(true);
-      window.addEventListener(PRELOADER_DONE_EVENT, onDone, { once: true } as any);
-      return () => window.removeEventListener(PRELOADER_DONE_EVENT, onDone as any);
+      window.addEventListener(PRELOADER_DONE_EVENT, onDone, {
+        once: true,
+      } as any);
+      return () =>
+        window.removeEventListener(PRELOADER_DONE_EVENT, onDone as any);
     }
   }, []);
 
-  // Gate reveal on scroll
   useEffect(() => {
-    const onScroll = () => {
-      const threshold = window.innerHeight * 0.18;
-      setShowGate(window.scrollY > threshold);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
+    resize();
+    window.addEventListener("resize", resize);
+
+    const animate = () => {
+      drawCondensation(ctx, canvas.width, canvas.height, spotsRef.current);
+      requestAnimationFrame(animate);
+    };
+    animate();
+
+    return () => {
+      window.removeEventListener("resize", resize);
+    };
   }, []);
 
-  // Sticky header trigger when hero leaves viewport
-  useEffect(() => {
-    const hero = document.querySelector(".hero");
-    if (!hero) return;
+  const drawCondensation = (
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    spots: Spot[]
+  ) => {
+    // Lighter fog layer
+    ctx.fillStyle = "rgba(255, 255, 255, 0.009)";
+    ctx.fillRect(0, 0, w, h);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        document.body.classList.toggle("scrolled", !entry.isIntersecting);
-      },
-      { threshold: 0.2 }
-    );
+    // Subtle static noise
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const shade = 245 + Math.random() * 0;
+      data[i] = shade;
+      data[i + 1] = shade;
+      data[i + 2] = shade;
+    }
+    ctx.putImageData(imgData, 0, 0);
 
-    observer.observe(hero);
-    return () => observer.disconnect();
-  }, []);
+    // Fade each spot back
+    const now = Date.now();
+    spotsRef.current = spots.filter((s) => now - s.created < 2000);
 
-  const profiles = useMemo(
-    () => [
-      { id: "p1", name: "ME", img: "/images/me.jpg" },
-      { id: "p2", name: "Recruiter" },
-      { id: "p3", name: "Collaborator" },
-      { id: "p4", name: "Explorer" },
-    ],
-    []
-  );
+    spotsRef.current.forEach((s) => {
+      const elapsed = now - s.created;
+      const progress = Math.min(elapsed / 2000, 1);
+      const alpha = 1 - progress;
 
-  const pickProfile = (p: { id: string; name: string }) => {
-    document.dispatchEvent(new CustomEvent("profile-picked", { detail: p }));
+      const radius = 40; // smaller radius
+      const gradient = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, radius);
+      gradient.addColorStop(0, `rgba(0,0,0,${0.5 * alpha})`);
+      gradient.addColorStop(1, "rgba(0,0,0,0)");
+
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    });
   };
 
+  const handleMouseMove = (e: React.MouseEvent) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const now = Date.now();
+    // Interpolate between lastPos → current to leave a continuous path
+    if (lastPos.current) {
+      const dx = x - lastPos.current.x;
+      const dy = y - lastPos.current.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const steps = Math.max(1, Math.floor(dist / 8));
+      for (let i = 0; i <= steps; i++) {
+        spotsRef.current.push({
+          x: lastPos.current.x + (dx * i) / steps,
+          y: lastPos.current.y + (dy * i) / steps,
+          created: now,
+        });
+      }
+    } else {
+      spotsRef.current.push({ x, y, created: now });
+    }
+
+    lastPos.current = { x, y };
+  };
+
+  const handleMouseLeave = () => {
+    lastPos.current = null;
+  };
+
+  /** RENDER */
   return (
     <>
-      {/* HERO */}
       <main
-        className={`hero relative z-10 ${begin ? "begin" : ""} ${ready ? "ready" : ""}`}
+        className={`hero relative z-10 ${begin ? "begin" : ""} ${
+          ready ? "ready" : ""
+        }`}
         role="banner"
-        style={{ ["--bg-img" as any]: `url('${BG_IMAGE}')` }}
+        style={{ backgroundImage: `url(${BG_IMAGE})` }}
       >
-        <div className="content">
+        {/* condensation wipe layer */}
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 z-20 pointer-events-auto"
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+        />
+
+        {/* content */}
+        <div className="content relative z-30 pointer-events-none">
           <h1 className="hero__title" aria-label="Hero title">
             <span aria-hidden="true" key={runId}>
               {chars.map((ch, i) => {
@@ -85,8 +166,10 @@ export default function HeroTitle() {
                 return (
                   <span
                     key={i}
-                    className={`char${ch === " " ? " space" : ""} ${colorClass}`}
-                    style={{ ...(ch !== " " ? { ["--i" as any]: i } : {}) }}
+                    className={`char${
+                      ch === " " ? " space" : ""
+                    } ${colorClass}`}
+                    style={ch !== " " ? { ["--i" as any]: i } : {}}
                     onAnimationEnd={
                       i === chars.length - 1 ? () => setReady(true) : undefined
                     }
@@ -100,188 +183,43 @@ export default function HeroTitle() {
           </h1>
 
           <div className="rest">
-            <p className="hero__tagline">The diversity within..</p>
-
-            <a
+            <p className="hero__tagline">Witness the diversity within..</p>
+            <button
+              type="button"
               onClick={() => document.dispatchEvent(new Event("open-contact"))}
-              className="hero__btn"
+              className="contact-btn pointer-events-auto"
             >
               Contact →
-            </a>
+            </button>
           </div>
         </div>
       </main>
 
-      {/* STICKY HEADER */}
-      <header className="sticky-header">
-        <div className="header-left">POOJA</div>
-        <nav className="header-right">
-          <a href="#about">About</a>
-          <button onClick={() => document.dispatchEvent(new Event("open-contact"))}>
-            Contact
-          </button>
-        </nav>
-      </header>
-
-      {/* NETFLIX GATE */}
-      <section
-        className={`gate dark relative z-10 ${showGate ? "reveal" : ""}`}
-        aria-labelledby="Pick your lens "
-        style={{
-          ["--bg-img" as any]: `url('${BG_IMAGE}')`,
-          ["--bg-brightness" as any]: 0.35,
-        }}
-      >
-        <div className="gate__panel">
-          <h2 id="Pick your lens " className="gate__title">
-            Pick your <em>"Lens"</em>
-          </h2>
-
-          <ul className="grid" role="list">
-            {profiles.map((p, idx) => (
-              <li key={p.id} className="cell">
-                <button
-                  className="profile"
-                  onClick={() => pickProfile(p)}
-                  style={{ ["--h" as any]: (idx * 55 + 180) % 360 }}
-                >
-                  {p.img ? (
-                    <span className="avatar">
-                      <img src={p.img} alt={`${p.name} profile`} />
-                    </span>
-                  ) : (
-                    <span className="avatar avatar--mono">{p.name.charAt(0)}</span>
-                  )}
-                  <span className="label">{p.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          <button
-            className="manage"
-            type="button"
-            onClick={() => document.dispatchEvent(new Event("open-contact"))}
-          >
-            Manage Profiles
-          </button>
-        </div>
-      </section>
-
+      {/* STYLES (kept as in your previous version) */}
       <style jsx>{`
         body {
           margin-top: 40px;
         }
-
-        /* Sticky Header */
-        .sticky-header {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 50px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 0 16px;
-          backdrop-filter: blur(12px);
-          background: rgba(0, 0, 0, 0.35);
-          color: white;
-          transform: translateY(-100%);
-          transition: transform 0.5s ease;
-          z-index: 2000;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-        }
-        body.scrolled .sticky-header {
-          transform: translateY(0);
-        }
-        .header-left {
-          font-weight: bold;
-          font-size: 18px;
-          color: #04a8c1;
-          transform: translateX(-60px);
-          opacity: 0;
-          transition: all 0.5s ease;
-        }
-        body.scrolled .header-left {
-          transform: translateX(0);
-          opacity: 1;
-        }
-        .header-right {
-          display: flex;
-          gap: 16px;
-        }
-        .header-right a,
-        .header-right button {
-          color: white;
-          font-size: 14px;
-          background: transparent;
-          border: none;
-          cursor: pointer;
-        }
-        .header-right button:hover,
-        .header-right a:hover {
-          color: #04a8c1;
-        }
-
-        /* Hero Section */
-        .hero__btn {
-          display: inline-block;
-          margin-top: clamp(16px, 3vh, 32px);
-          padding: 12px 36px;
-          border: 2px solid #04a8c1ff;
-          background: #04a8c1ff;
-          color: #111;
-          font-family: "Century Schoolbook", Georgia, serif;
-          font-size: clamp(14px, 2vw, 18px);
-          font-weight: 600;
-          text-decoration: none;
-          border-radius: 999px;
-          transition: all 0.3s ease;
-          opacity: 0;
-          visibility: hidden;
-          cursor: pointer;
-          user-select: none;
-        }
-        .hero.ready .hero__btn {
-          opacity: 1;
-          visibility: visible;
-          animation: taglineUp 1s cubic-bezier(0.19, 1, 0.22, 1) both;
-          animation-delay: 0.4s;
-        }
-        .hero__btn:hover {
-          background: transparent;
-          color: #04a8c1ff;
-        }
-
         .hero {
           position: relative;
           min-height: 100svh;
           padding: clamp(16px, 2vw, 32px);
-          color: white;
+          color: black;
           display: flex;
           align-items: center;
           justify-content: flex-start;
           overflow: hidden;
           isolation: isolate;
           opacity: 0;
+          background-size: cover;
+          background-position: center;
+          background-repeat: no-repeat;
         }
         .hero.begin {
           animation: heroSlideUp 0.9s cubic-bezier(0.19, 1, 0.22, 1) both;
           border-radius: 20px;
           box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-          background: rgba(0, 0, 0, 0.25);
-          backdrop-filter: blur(6px);
         }
-
-        /* removed ::before and ::after backgrounds */
-        .hero::before {
-          content: none;
-        }
-        .hero::after {
-          content: none;
-        }
-
         .hero__title {
           font-family: "Century Schoolbook", Georgia, serif;
           font-weight: 400;
@@ -294,42 +232,62 @@ export default function HeroTitle() {
         .hero.ready .hero__title {
           transform: translateY(-40px);
         }
-
+        .char {
+          display: inline-block;
+          transform: translateY(-110%);
+          opacity: 0;
+        }
         .char.first {
           color: #fff;
         }
         .char.second {
           color: #04a8c1ff;
         }
-        .char {
-          display: inline-block;
-          transform: translateY(-110%);
-          opacity: 0;
-        }
         .hero.begin .char {
           animation: charSlideIn 0.9s cubic-bezier(0.19, 1, 0.22, 1) both;
           animation-delay: calc(var(--i) * 60ms);
         }
-
-        .hero__tagline,
-        .hero__btn {
+        .hero__tagline {
           opacity: 0;
           transform: translateY(20px);
           visibility: hidden;
         }
-        .hero.ready .hero__tagline,
-        .hero.ready .hero__btn {
+        .hero.ready .hero__tagline {
           opacity: 1;
           visibility: visible;
           animation: taglineUp 1s cubic-bezier(0.19, 1, 0.22, 1) both;
-        }
-        .hero.ready .hero__tagline {
           animation-delay: 0.2s;
         }
-        .hero.ready .hero__btn {
-          animation-delay: 0.6s;
+        .contact-btn {
+          opacity: 0;
+          transform: translateY(20px);
+          visibility: hidden;
+          display: inline-block;
+          margin-top: 20px;
+          padding: 12px 28px;
+          border: 2px solid #04a8c1ff;
+          background: #04a8c1ff;
+          color: #111;
+          font-family: "Century Schoolbook", Georgia, serif;
+          font-size: clamp(14px, 2vw, 18px);
+          font-weight: 600;
+          border-radius: 999px;
+          transition: all 0.3s ease;
+          cursor: pointer;
+          user-select: none;
+        }
+        .hero.ready .contact-btn {
+          opacity: 1;
+          visibility: visible;
+          animation: taglineUp 1s cubic-bezier(0.19, 1, 0.22, 1) both;
+          animation-delay: 0.4s; /* slightly later than tagline */
         }
 
+        .contact-btn:hover {
+          background: white;
+          border: 2px solid white;
+          color: #000000ff;
+        }
         @keyframes taglineUp {
           from {
             opacity: 0;
@@ -367,126 +325,6 @@ export default function HeroTitle() {
             transform: translateX(0);
             opacity: 1;
           }
-        }
-
-        /* Netflix Gate */
-        .gate {
-          position: relative;
-          min-height: 100svh;
-          display: grid;
-          place-items: center;
-          padding: clamp(24px, 4vw, 48px);
-          opacity: 0;
-          transform: translateY(56px);
-          transition: opacity 900ms ease,
-            transform 900ms cubic-bezier(0.19, 1, 0.22, 1);
-          overflow: hidden;
-          isolation: isolate;
-        }
-        .gate.reveal {
-          animation: cardEnter 1.2s cubic-bezier(0.19, 1, 0.22, 1) both;
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        /* removed gate::before background */
-        .gate::before {
-          content: none;
-        }
-
-        .gate.dark {
-          --gate-fg: #ffffff;
-          --tile-surface: rgba(255, 255, 255, 0.05);
-          --tile-surface-hover: rgba(255, 255, 255, 0.15);
-          --tile-border: rgba(255, 255, 255, 0.2);
-        }
-        .gate.dark::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          background: radial-gradient(
-              1200px 600px at 50% 120%,
-              rgba(0, 0, 0, 0.9),
-              transparent 65%
-            ),
-            linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.85));
-          z-index: -1;
-        }
-
-        .gate__panel {
-          animation: cardEnter 1.2s cubic-bezier(0.19, 1, 0.22, 1) both;
-          width: min(1100px, 92vw);
-          text-align: center;
-          color: var(--gate-fg);
-        }
-        .gate__title {
-          font-family: "Century Schoolbook", Georgia, serif;
-          font-weight: 500;
-          font-size: clamp(28px, 6vw, 56px);
-          margin: 0 0 clamp(18px, 3vh, 28px);
-        }
-
-        .grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-          gap: clamp(16px, 2.5vw, 28px);
-          justify-items: center;
-        }
-        .profile {
-          background: transparent;
-          border: 0;
-          padding: 0;
-          text-align: center;
-          color: inherit;
-          cursor: pointer;
-        }
-        .avatar {
-          display: grid;
-          place-items: center;
-          width: min(180px, 28vw);
-          aspect-ratio: 1/1;
-          border-radius: 8px;
-          overflow: hidden;
-          background: var(--tile-surface);
-          border: 1px solid var(--tile-border);
-          transition: transform 200ms ease, background 200ms ease;
-        }
-        .avatar img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-        }
-        .avatar--mono {
-          font-size: clamp(28px, 6vw, 42px);
-          font-weight: 700;
-          color: #fff;
-          background: radial-gradient(
-              circle at 30% 30%,
-              hsl(var(--h) 70% 55% / 0.95),
-              hsl(calc(var(--h) + 20) 80% 45% / 0.95)
-            ),
-            var(--tile-surface);
-        }
-        .profile:hover .avatar {
-          transform: translateY(-4px) scale(1.02);
-          background: var(--tile-surface-hover);
-        }
-        .label {
-          display: inline-block;
-          margin-top: 10px;
-          font-size: clamp(12px, 2.2vw, 16px);
-          opacity: 0.9;
-        }
-        .manage {
-          margin-top: clamp(22px, 5vh, 36px);
-          padding: 10px 18px;
-          background: transparent;
-          color: var(--gate-fg);
-          border: 1px solid currentColor;
-          border-radius: 4px;
-          font-size: clamp(12px, 2vw, 14px);
-          opacity: 0.85;
-          cursor: pointer;
         }
       `}</style>
     </>

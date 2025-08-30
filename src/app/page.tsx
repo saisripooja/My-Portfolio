@@ -1,13 +1,12 @@
-import HeroTitle from "@/components/Hero";
+import Hero from "@/components/Hero";
 import ContactCard from "@/components/ContactCard";
-import WaterReveal from "@/components/WaterReveal";
-
+import HeroTitle from "@/components/HeroTitle";
+import StarbucksNavbar from "@/components/StarbucksNavbar";
 export default function Home() {
   return (
     <>
-      <HeroTitle />
-      <ContactCard />
-      <WaterReveal />
+      {" "}
+      <Hero /> <ContactCard /> <HeroTitle /> <StarbucksNavbar /> {" "}
     </>
   );
 }
