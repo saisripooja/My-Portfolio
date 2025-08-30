@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { PRELOADER_DONE_EVENT } from "@/components/Preloader";
-import AnimateLetters from "@/components/AnimateLetters";
 
 export default function HeroTitle() {
   const name = "P. SAI SRI POOJA";
@@ -11,12 +10,11 @@ export default function HeroTitle() {
   const [begin, setBegin] = useState(false);
   const [ready, setReady] = useState(false);
   const [runId] = useState(() => Date.now());
-
-  // 👇 Netflix gate state
   const [showGate, setShowGate] = useState(false);
 
   const BG_IMAGE = "/images/me.jpg";
 
+  // Preloader trigger
   useEffect(() => {
     if (
       typeof document !== "undefined" &&
@@ -30,7 +28,7 @@ export default function HeroTitle() {
     }
   }, []);
 
-  // 👇 reveal the Netflix-style gate after a small scroll
+  // Gate reveal on scroll
   useEffect(() => {
     const onScroll = () => {
       const threshold = window.innerHeight * 0.18;
@@ -39,6 +37,22 @@ export default function HeroTitle() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Sticky header trigger when hero leaves viewport
+  useEffect(() => {
+    const hero = document.querySelector(".hero");
+    if (!hero) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        document.body.classList.toggle("scrolled", !entry.isIntersecting);
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(hero);
+    return () => observer.disconnect();
   }, []);
 
   const profiles = useMemo(
@@ -59,7 +73,7 @@ export default function HeroTitle() {
     <>
       {/* HERO */}
       <main
-        className={`hero ${begin ? "begin" : ""} ${ready ? "ready" : ""}`}
+        className={`hero relative z-10 ${begin ? "begin" : ""} ${ready ? "ready" : ""}`}
         role="banner"
         style={{ ["--bg-img" as any]: `url('${BG_IMAGE}')` }}
       >
@@ -67,7 +81,7 @@ export default function HeroTitle() {
           <h1 className="hero__title" aria-label="Hero title">
             <span aria-hidden="true" key={runId}>
               {chars.map((ch, i) => {
-                const colorClass = i <= 9 ? "first" : "second"; // split colors
+                const colorClass = i <= 9 ? "first" : "second";
                 return (
                   <span
                     key={i}
@@ -86,13 +100,8 @@ export default function HeroTitle() {
           </h1>
 
           <div className="rest">
-            <p className="hero__tagline">
-              <AnimateLetters
-                text="The diversity within.."
-                begin={ready}
-                direction="up"
-              />
-            </p>
+            <p className="hero__tagline">The diversity within..</p>
+
             <a
               onClick={() => document.dispatchEvent(new Event("open-contact"))}
               className="hero__btn"
@@ -103,9 +112,20 @@ export default function HeroTitle() {
         </div>
       </main>
 
-      {/* NETFLIX "WHO'S WATCHING?" GATE */}
+      {/* STICKY HEADER */}
+      <header className="sticky-header">
+        <div className="header-left">POOJA</div>
+        <nav className="header-right">
+          <a href="#about">About</a>
+          <button onClick={() => document.dispatchEvent(new Event("open-contact"))}>
+            Contact
+          </button>
+        </nav>
+      </header>
+
+      {/* NETFLIX GATE */}
       <section
-        className={`gate dark ${showGate ? "reveal" : ""}`}
+        className={`gate dark relative z-10 ${showGate ? "reveal" : ""}`}
         aria-labelledby="Pick your lens "
         style={{
           ["--bg-img" as any]: `url('${BG_IMAGE}')`,
@@ -123,18 +143,14 @@ export default function HeroTitle() {
                 <button
                   className="profile"
                   onClick={() => pickProfile(p)}
-                  style={{
-                    ["--h" as any]: (idx * 55 + 180) % 360, // generate balanced hues
-                  }}
+                  style={{ ["--h" as any]: (idx * 55 + 180) % 360 }}
                 >
                   {p.img ? (
                     <span className="avatar">
                       <img src={p.img} alt={`${p.name} profile`} />
                     </span>
                   ) : (
-                    <span className="avatar avatar--mono">
-                      {p.name.charAt(0)}
-                    </span>
+                    <span className="avatar avatar--mono">{p.name.charAt(0)}</span>
                   )}
                   <span className="label">{p.name}</span>
                 </button>
@@ -153,6 +169,62 @@ export default function HeroTitle() {
       </section>
 
       <style jsx>{`
+        body {
+          margin-top: 40px;
+        }
+
+        /* Sticky Header */
+        .sticky-header {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 50px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0 16px;
+          backdrop-filter: blur(12px);
+          background: rgba(0, 0, 0, 0.35);
+          color: white;
+          transform: translateY(-100%);
+          transition: transform 0.5s ease;
+          z-index: 2000;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        body.scrolled .sticky-header {
+          transform: translateY(0);
+        }
+        .header-left {
+          font-weight: bold;
+          font-size: 18px;
+          color: #04a8c1;
+          transform: translateX(-60px);
+          opacity: 0;
+          transition: all 0.5s ease;
+        }
+        body.scrolled .header-left {
+          transform: translateX(0);
+          opacity: 1;
+        }
+        .header-right {
+          display: flex;
+          gap: 16px;
+        }
+        .header-right a,
+        .header-right button {
+          color: white;
+          font-size: 14px;
+          background: transparent;
+          border: none;
+          cursor: pointer;
+        }
+        .header-right button:hover,
+        .header-right a:hover {
+          color: #04a8c1;
+        }
+
+        /* Hero Section */
         .hero__btn {
           display: inline-block;
           margin-top: clamp(16px, 3vh, 32px);
@@ -193,37 +265,21 @@ export default function HeroTitle() {
           overflow: hidden;
           isolation: isolate;
           opacity: 0;
-          transform: translateY(40px);
-          transition: opacity 1s ease, transform 1s cubic-bezier(0.19, 1, 0.22, 1);
         }
         .hero.begin {
-          animation: slideCardUp 1s cubic-bezier(0.19, 1, 0.22, 1) both;
+          animation: heroSlideUp 0.9s cubic-bezier(0.19, 1, 0.22, 1) both;
           border-radius: 20px;
           box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
           background: rgba(0, 0, 0, 0.25);
           backdrop-filter: blur(6px);
         }
+
+        /* removed ::before and ::after backgrounds */
         .hero::before {
-          content: "";
-          position: absolute;
-          inset: -6%;
-          background-image: var(--bg-img);
-          background-size: cover;
-          background-position: center;
-          filter: blur(2px) brightness(0.6);
-          transform: scale(1.06);
-          z-index: -2;
+          content: none;
         }
         .hero::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(
-            to top,
-            rgba(0, 0, 0, 0.65),
-            rgba(0, 0, 0, 0.2)
-          );
-          z-index: -1;
+          content: none;
         }
 
         .hero__title {
@@ -233,7 +289,12 @@ export default function HeroTitle() {
           line-height: 1.1;
           margin: 0;
           text-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+          transition: transform 0.8s cubic-bezier(0.19, 1, 0.22, 1);
         }
+        .hero.ready .hero__title {
+          transform: translateY(-40px);
+        }
+
         .char.first {
           color: #fff;
         }
@@ -246,37 +307,69 @@ export default function HeroTitle() {
           opacity: 0;
         }
         .hero.begin .char {
-          animation: charDrop 0.9s cubic-bezier(0.19, 1, 0.22, 1) both;
+          animation: charSlideIn 0.9s cubic-bezier(0.19, 1, 0.22, 1) both;
           animation-delay: calc(var(--i) * 60ms);
         }
 
-        @keyframes slideCardUp {
-        from {
+        .hero__tagline,
+        .hero__btn {
           opacity: 0;
-          transform: translateY(80px) scale(0.96) rotateX(6deg);
+          transform: translateY(20px);
+          visibility: hidden;
         }
-        to {
+        .hero.ready .hero__tagline,
+        .hero.ready .hero__btn {
           opacity: 1;
-          transform: translateY(0) scale(1) rotateX(0deg);
+          visibility: visible;
+          animation: taglineUp 1s cubic-bezier(0.19, 1, 0.22, 1) both;
         }
-      }
+        .hero.ready .hero__tagline {
+          animation-delay: 0.2s;
+        }
+        .hero.ready .hero__btn {
+          animation-delay: 0.6s;
+        }
 
-        @keyframes charDrop {
+        @keyframes taglineUp {
           from {
-            transform: translateY(-90%);
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes heroSlideUp {
+          from {
+            transform: translateY(100%);
             opacity: 0;
           }
           60% {
-            transform: translateY(8%);
-            opacity: 0.8;
+            transform: translateY(-4%);
+            opacity: 1;
           }
           to {
             transform: translateY(0);
             opacity: 1;
           }
         }
+        @keyframes charSlideIn {
+          from {
+            transform: translateX(-60%);
+            opacity: 0;
+          }
+          60% {
+            transform: translateX(8%);
+            opacity: 0.8;
+          }
+          to {
+            transform: translateX(0);
+            opacity: 1;
+          }
+        }
 
-        /* ------------ Netflix Gate ------------ */
+        /* Netflix Gate */
         .gate {
           position: relative;
           min-height: 100svh;
@@ -285,26 +378,22 @@ export default function HeroTitle() {
           padding: clamp(24px, 4vw, 48px);
           opacity: 0;
           transform: translateY(56px);
-          transition: opacity 900ms ease, transform 900ms cubic-bezier(0.19, 1, 0.22, 1);
+          transition: opacity 900ms ease,
+            transform 900ms cubic-bezier(0.19, 1, 0.22, 1);
           overflow: hidden;
-          isolation: isolate; 
+          isolation: isolate;
         }
         .gate.reveal {
           animation: cardEnter 1.2s cubic-bezier(0.19, 1, 0.22, 1) both;
           opacity: 1;
           transform: translateY(0);
         }
+
+        /* removed gate::before background */
         .gate::before {
-          content: "";
-          position: absolute;
-          inset: -6%;
-          background-image: var(--bg-img);
-          background-size: cover;
-          background-position: center;
-          filter: blur(14px) saturate(1.1) brightness(var(--bg-brightness));
-          transform: scale(1.05);
-          z-index: -2;
+          content: none;
         }
+
         .gate.dark {
           --gate-fg: #ffffff;
           --tile-surface: rgba(255, 255, 255, 0.05);
@@ -343,7 +432,6 @@ export default function HeroTitle() {
           gap: clamp(16px, 2.5vw, 28px);
           justify-items: center;
         }
-
         .profile {
           background: transparent;
           border: 0;
@@ -352,7 +440,6 @@ export default function HeroTitle() {
           color: inherit;
           cursor: pointer;
         }
-
         .avatar {
           display: grid;
           place-items: center;
