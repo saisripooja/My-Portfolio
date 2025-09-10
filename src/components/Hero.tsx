@@ -93,7 +93,7 @@ export default function HeroTitle() {
       const progress = Math.min(elapsed / 2000, 1);
       const alpha = 1 - progress;
 
-      const radius = 40; // smaller radius
+      const radius = 45;
       const gradient = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, radius);
       gradient.addColorStop(0, `rgba(0,0,0,${0.5 * alpha})`);
       gradient.addColorStop(1, "rgba(0,0,0,0)");
@@ -156,6 +156,18 @@ export default function HeroTitle() {
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
         />
+        {/* Scroll indicator (bottom center) */}
+        <div
+          className="absolute left-1/2 bottom-6 -translate-x-1/2 z-40 flex flex-col items-center gap-1 pointer-events-none"
+          aria-hidden="true"
+        >
+          <span className="text-[12px] uppercase tracking-widest text-black opacity-0 animate-scroll-fade-in">
+            scroll
+          </span>
+          <span className="text-xl text-black opacity-0 animate-scroll-fade-in-bob">
+            ↓
+          </span>
+        </div>
 
         {/* content */}
         <div className="content relative z-30 pointer-events-none">
@@ -189,7 +201,7 @@ export default function HeroTitle() {
               onClick={() => document.dispatchEvent(new Event("open-contact"))}
               className="contact-btn pointer-events-auto"
             >
-              Contact →
+              Get In Touch →
             </button>
           </div>
         </div>

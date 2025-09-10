@@ -56,19 +56,47 @@ export default function Preloader() {
 
     let done = false; // guard against double finalize from load + safety
 
+    // Keep references so cleanup can cancel them
+    let progressTimerId: number | undefined;
+    const holdTimeoutIds: number[] = [];
+
     const finalize = () => {
       if (done) return;
       done = true;
 
-      const timer = setInterval(() => {
+      // Configuration: hold points and durations
+      const HOLD_POINTS = [50, 95]; // stop / pause at these percentages
+      const HOLD_DURATION_MS = 400; // how long to pause at each hold point in ms
+      const INCREMENT_MS = 40;      // how often to increment the displayed percent
+      let holding = false;          // freeze while a hold is active
+
+      // Start incrementing up to 100
+      progressTimerId = window.setInterval(() => {
         setPercent((p) => {
+          if (holding) return p; // freeze progress while holding
+
           const next = Math.min(100, p + 1);
+
+          // If we've reached a configured hold point, pause briefly
+          if (HOLD_POINTS.includes(next)) {
+            holding = true;
+            const tid = window.setTimeout(() => {
+              holding = false;
+            }, HOLD_DURATION_MS);
+            holdTimeoutIds.push(tid);
+          }
+
+          // When we reach 100, stop the interval and perform the exit sequence
           if (next === 100) {
-            clearInterval(timer);
+            if (progressTimerId !== undefined) {
+              clearInterval(progressTimerId);
+              progressTimerId = undefined;
+            }
+
             // Hold at 100%, then play exit animation, THEN unmount + signal ready
-            setTimeout(() => {
+            const holdAt100Tid = window.setTimeout(() => {
               setFinishing(true); // trigger text exit
-              setTimeout(() => {
+              const exitTid = window.setTimeout(() => {
                 document.documentElement.style.overflow = prevOverflow;
                 document.body.classList.remove("page-hidden");
                 document.body.classList.add("page-ready");
@@ -76,21 +104,27 @@ export default function Preloader() {
                 // Tell the app it's safe to render/animate now
                 window.dispatchEvent(new Event(PRELOADER_DONE_EVENT));
               }, EXIT_ANIM_MS);
+              holdTimeoutIds.push(exitTid);
             }, HOLD_AT_100_MS);
+            holdTimeoutIds.push(holdAt100Tid);
           }
+
           return next;
         });
-      }, 40);
+      }, INCREMENT_MS);
     };
 
     if (document.readyState === "complete") finalize();
     else window.addEventListener("load", finalize, { once: true });
 
-    const safety = setTimeout(finalize, 5000);
+    const safety = window.setTimeout(finalize, 5000);
 
     return () => {
       cancelAnimationFrame(raf);
+      if (progressTimerId !== undefined) clearInterval(progressTimerId);
       clearTimeout(safety);
+      // clear any hold timeouts we created
+      for (const tid of holdTimeoutIds) clearTimeout(tid);
       window.removeEventListener("load", finalize);
       document.documentElement.style.overflow = prevOverflow;
     };

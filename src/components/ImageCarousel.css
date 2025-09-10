@@ -1,0 +1,50 @@
+.carousel-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 0;
+  overflow: hidden; /* 👈 prevents extra horizontal scroll */
+}
+
+.swiper-container {
+  width: 100%;        /* 👈 use full width instead of fixed 700px */
+  max-width: 900px;   /* 👈 optional: limit max size */
+  margin: 0 auto;     /* 👈 center it */
+  overflow: hidden;   /* 👈 ensures no overflow inside swiper */
+}
+
+.swiper-slide {
+  width: 100%;
+  height: 500px;
+  display: flex;
+  justify-content: center;
+  align-items: center; /* 👈 keeps content vertically centered */
+}
+
+.carousel-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+}
+/* ImageCarousel.css */
+
+.swiper-pagination {
+  display: none !important;
+}
+
+/* 👇 hide scrollbars across browsers */
+::-webkit-scrollbar {
+  display: none;
+}
+body {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;     /* Firefox */
+}
+.carousel-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  box-shadow: 0 0 25px rgb(0, 0, 0); /* 👈 blue glow */
+}

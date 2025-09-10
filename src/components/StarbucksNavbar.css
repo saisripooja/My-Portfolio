@@ -1,7 +1,7 @@
 .navbar {
   height: 70px;
   width: 100%;
-  background-color: transparent;
+  background-color: #00000033;
   color: white;
   display: flex;
   align-items: center;
@@ -14,9 +14,9 @@
 
 .logo {
   font-family: "Century Schoolbook", Georgia, serif;
-  font-size: clamp(20px, 4vw, 28px);
+  font-size: clamp(16px, 4vw, 20px);
   font-weight: 600;
-
+  text-shadow: #000000;
   letter-spacing: 1px;
   color: #04a8c1;
 }

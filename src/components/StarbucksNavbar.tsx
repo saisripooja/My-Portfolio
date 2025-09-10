@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import "./StarbucksNavbar.css";
-import ContactCard from "./ContactCard";
 
 const StarbucksNavbar: React.FC = () => {
   const [show, setShow] = useState(false);
@@ -29,16 +28,25 @@ const StarbucksNavbar: React.FC = () => {
       animate={show ? { y: 0, opacity: 1 } : { y: -80, opacity: 0 }}
       transition={{ duration: 0.6, ease: "easeOut" }}
     >
-      <div className="logo">Pooja</div>
+      <div className="logo">POOJA</div>
       <ul className="nav-links">
-        <li>About</li>
-        <li>Domains</li>
-        <li>My Works</li>
+        <li>
+          <a href="#about">About</a>
+        </li>
+        <li>
+          <a href="#domains">Domains</a>
+        </li>
+        <li>
+          <a href="#my-works">Skills</a>
+        </li>
       </ul>
-      <button 
-      type = "button"
-      onClick={() => document.dispatchEvent(new Event("open-contact"))}
-      className="contact-btn">Contact</button>
+      <button
+        type="button"
+        onClick={() => document.dispatchEvent(new Event("open-contact"))}
+        className="contact-btn"
+      >
+        Get in touch
+      </button>
     </motion.div>
   );
 };
