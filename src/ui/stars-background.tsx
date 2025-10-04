@@ -1,12 +1,7 @@
 "use client";
+
 import { cn } from "@/lib/utils";
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  RefObject,
-  useCallback,
-} from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 
 interface StarProps {
   x: number;
@@ -23,7 +18,7 @@ interface StarBackgroundProps {
   minTwinkleSpeed?: number;
   maxTwinkleSpeed?: number;
   className?: string;
-  variant?: "black" | "cosmic"; // 👈 new prop to switch background type
+  variant?: "black" | "cosmic";
 }
 
 export const StarsBackground: React.FC<StarBackgroundProps> = ({
@@ -33,11 +28,11 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
   minTwinkleSpeed = 0.5,
   maxTwinkleSpeed = 1,
   className,
-  variant = "cosmic", // 👈 default: cosmic blue background
+  variant = "cosmic",
 }) => {
   const [stars, setStars] = useState<StarProps[]>([]);
-  const canvasRef: RefObject<HTMLCanvasElement> =
-    useRef<HTMLCanvasElement>(null);
+  // ✅ allow null in the ref type
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const generateStars = useCallback(
     (width: number, height: number): StarProps[] => {
@@ -67,41 +62,36 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
     ]
   );
 
+  // (1) initialize and regenerate stars on size changes
   useEffect(() => {
-    const updateStars = () => {
-      if (canvasRef.current) {
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
+    const el = canvasRef.current;
+    if (!el) return;
 
-        const { width, height } = canvas.getBoundingClientRect();
-        canvas.width = width;
-        canvas.height = height;
-        setStars(generateStars(width, height));
-      }
+    const updateStars = () => {
+      const rect = el.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+
+      el.width = Math.max(1, Math.floor(rect.width * dpr));
+      el.height = Math.max(1, Math.floor(rect.height * dpr));
+
+      setStars(generateStars(el.width, el.height));
     };
 
     updateStars();
 
-    const resizeObserver = new ResizeObserver(updateStars);
-    if (canvasRef.current) {
-      resizeObserver.observe(canvasRef.current);
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(updateStars);
+      ro.observe(el);
+      return () => ro.unobserve(el);
     }
 
-    return () => {
-      if (canvasRef.current) {
-        resizeObserver.unobserve(canvasRef.current);
-      }
-    };
-  }, [
-    starDensity,
-    allStarsTwinkle,
-    twinkleProbability,
-    minTwinkleSpeed,
-    maxTwinkleSpeed,
-    generateStars,
-  ]);
+    // fallback if ResizeObserver isn’t available
+    const onResize = () => updateStars();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [generateStars]);
 
+  // (2) draw loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -109,48 +99,46 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animationFrameId: number;
+    let rafId: number;
 
     const render = () => {
-      // 🔥 Draw background first
+      // background
       if (variant === "cosmic") {
         const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-        gradient.addColorStop(0, "#000010"); // top: near black
-        gradient.addColorStop(1, "#001a33"); // bottom: deep blue
+        gradient.addColorStop(0, "#000010");
+        gradient.addColorStop(1, "#001a33");
         ctx.fillStyle = gradient;
       } else {
-        ctx.fillStyle = "black"; // pure pitch black
+        ctx.fillStyle = "black";
       }
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // ⭐ Draw stars
-      stars.forEach((star) => {
+      // stars (no state mutation; compute opacity on the fly)
+      const t = Date.now() * 0.001;
+      for (const star of stars) {
+        const dynamicOpacity =
+          star.twinkleSpeed !== null
+            ? 0.5 + Math.abs(Math.sin(t / star.twinkleSpeed) * 0.5)
+            : star.opacity;
+
         ctx.beginPath();
         ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${dynamicOpacity})`;
         ctx.fill();
+      }
 
-        if (star.twinkleSpeed !== null) {
-          star.opacity =
-            0.5 +
-            Math.abs(Math.sin((Date.now() * 0.001) / star.twinkleSpeed) * 0.5);
-        }
-      });
-
-      animationFrameId = requestAnimationFrame(render);
+      rafId = requestAnimationFrame(render);
     };
 
-    render();
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-    };
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
   }, [stars, variant]);
 
   return (
     <canvas
       ref={canvasRef}
-      className={cn("h-full w-full absolute inset-0", className)}
+      className={cn("absolute inset-0 h-full w-full", className)}
+      aria-hidden="true"
     />
   );
 };
